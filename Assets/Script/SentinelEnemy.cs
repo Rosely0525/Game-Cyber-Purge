@@ -35,6 +35,8 @@ public class SentinelEnemy : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0f) return;
+
         if (target == null || target.currentHealth <= 0)
         {
             beam.enabled = false;

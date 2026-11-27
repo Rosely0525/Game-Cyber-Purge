@@ -32,6 +32,7 @@ public class GameManager : MonoBehaviour
     public int MonedasRestantes { get; private set; }
     public int EnemigosRestantes { get; private set; }
     public int SegundosRestantes => Mathf.CeilToInt(tiempoRestante);
+    public bool PuedePausar => !esperandoInicio && !completado && jugador != null && jugador.currentHealth > 0;
 
     void Awake()
     {
@@ -47,6 +48,7 @@ public class GameManager : MonoBehaviour
     void Start()
     {
         jugador = FindFirstObjectByType<PlayerHealth>();
+        gameObject.AddComponent<MenuPausa>().Inicializar(this, objetivosMision != null ? objetivosMision.font : null);
         tiempoRestante = limiteSegundos;
         MonedasRestantes = GameObject.FindGameObjectsWithTag("Moneda").Length;
         EnemigosRestantes = FindObjectsByType<VirusEnemy>(FindObjectsSortMode.None).Length
@@ -90,7 +92,7 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
-        if (esperandoInicio || completado || jugador == null || jugador.currentHealth <= 0) return;
+        if (!PuedePausar || Time.timeScale == 0f) return;
         TiempoAgotado();
     }
 
