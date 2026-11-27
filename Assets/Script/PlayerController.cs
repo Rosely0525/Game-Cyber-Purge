@@ -1,5 +1,8 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public class PlayerController : MonoBehaviour
 {
@@ -22,6 +25,7 @@ public class PlayerController : MonoBehaviour
     public Transform firePoint;
     public float fireCooldown = 0.5f; // Tiempo de espera entre disparos (en segundos)
     private float nextFireTime = 0f;  // Temporizador interno
+    private readonly List<RaycastResult> clickHits = new();
 
     private Rigidbody2D rb;
     private Animator animator;
@@ -104,15 +108,32 @@ public class PlayerController : MonoBehaviour
             playerAudio.ActualizarSonidoPasos(seEstaMoviendo);
         }
 
-        // Disparar con la tecla F controlando el tiempo (Cooldown)
-        if (Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
+        if (Time.time < nextFireTime) return;
+
+        bool fireKeyPressed = Keyboard.current?.fKey.wasPressedThisFrame == true;
+        Mouse mouse = Mouse.current;
+        bool fireClickPressed = mouse != null && mouse.leftButton.wasPressedThisFrame
+            && !ClickOnButton(mouse.position.ReadValue());
+
+        if (fireKeyPressed || fireClickPressed)
         {
-            if (Time.time >= nextFireTime)
-            {
-                Shoot();
-                nextFireTime = Time.time + fireCooldown; // Actualiza el tiempo para el siguiente disparo
-            }
+            Shoot();
+            nextFireTime = Time.time + fireCooldown;
         }
+    }
+
+    private bool ClickOnButton(Vector2 position)
+    {
+        EventSystem events = EventSystem.current;
+        if (events == null) return false;
+
+        // Comprueba el botón bajo el clic de este fotograma.
+        var pointer = new PointerEventData(events) { position = position };
+        events.RaycastAll(pointer, clickHits);
+        bool overButton = clickHits.Count > 0
+            && clickHits[0].gameObject.GetComponentInParent<Button>() != null;
+        clickHits.Clear();
+        return overButton;
     }
 
     void Shoot()
