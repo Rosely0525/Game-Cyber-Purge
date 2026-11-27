@@ -12,6 +12,8 @@ public class FiltrationHud : MonoBehaviour
 
     [SerializeField] private string levelHeading = "NIVEL 3   PLANTA DE FILTRACIÓN";
 
+    internal RectTransform Reloj => timer != null ? timer.rectTransform : null;
+
     private int previousSeconds = -1;
     private int previousCoins = -1;
     private int previousEnemies = -1;

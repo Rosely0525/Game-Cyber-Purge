@@ -15,7 +15,9 @@ public class MenuPausa : MonoBehaviour
     private GameManager nivel;
     private TMP_FontAsset fuente;
     private GameObject interfaz;
-    private GameObject acceso;
+    private Button acceso;
+    private Texture2D texturaEngranaje;
+    private Sprite spriteEngranaje;
     private GameObject panel;
     private GameObject reanudar;
     private bool enPausa;
@@ -28,13 +30,19 @@ public class MenuPausa : MonoBehaviour
         nivel = nivelActual;
         fuente = fuenteNivel;
         CrearInterfaz();
+
+        var hud = FindFirstObjectByType<FiltrationHud>();
+        if (hud != null && hud.Reloj != null && hud.Reloj.parent is RectTransform barra)
+        {
+            CrearAcceso(barra, hud.Reloj);
+        }
     }
 
     void Update()
     {
         if (nivel == null || cargando) return;
 
-        acceso.SetActive(nivel.PuedePausar && !enPausa);
+        if (acceso != null) acceso.gameObject.SetActive(nivel.PuedePausar && !enPausa);
         if (Keyboard.current?.escapeKey.wasPressedThisFrame != true) return;
 
         if (enPausa)
@@ -53,7 +61,7 @@ public class MenuPausa : MonoBehaviour
         Time.timeScale = 0f;
         AudioListener.pause = true;
 
-        acceso.SetActive(false);
+        if (acceso != null) acceso.gameObject.SetActive(false);
         panel.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(reanudar);
     }
@@ -64,7 +72,7 @@ public class MenuPausa : MonoBehaviour
 
         RestaurarJuego();
         panel.SetActive(false);
-        acceso.SetActive(true);
+        if (acceso != null) acceso.gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(null);
     }
 
@@ -84,6 +92,7 @@ public class MenuPausa : MonoBehaviour
         cargando = true;
         RestaurarJuego();
         interfaz.SetActive(false);
+        if (acceso != null) acceso.gameObject.SetActive(false);
         EventSystem.current?.SetSelectedGameObject(null);
         SceneManager.LoadScene(escena);
     }
@@ -92,6 +101,92 @@ public class MenuPausa : MonoBehaviour
     {
         RestaurarJuego();
         if (interfaz != null) Destroy(interfaz);
+        if (acceso != null) Destroy(acceso.gameObject);
+        if (spriteEngranaje != null) Destroy(spriteEngranaje);
+        if (texturaEngranaje != null) Destroy(texturaEngranaje);
+    }
+
+    private void CrearAcceso(RectTransform barra, RectTransform reloj)
+    {
+        // Reparte el espacio dentro del recuadro existente del temporizador.
+        if (barra.Find("TIEMPO") is RectTransform etiqueta)
+        {
+            etiqueta.anchoredPosition = new Vector2(-42, 0);
+            etiqueta.sizeDelta = new Vector2(46, etiqueta.sizeDelta.y);
+        }
+        reloj.anchoredPosition = new Vector2(9, 0);
+        reloj.sizeDelta = new Vector2(50, reloj.sizeDelta.y);
+
+        Image imagen = CrearImagen(barra, "Opciones de pausa", Color.white);
+        RectTransform posicion = imagen.rectTransform;
+        posicion.anchorMin = posicion.anchorMax = new Vector2(1, 0.5f);
+        posicion.anchoredPosition = new Vector2(-16, 0);
+        posicion.sizeDelta = new Vector2(28, 28);
+        imagen.sprite = CrearEngranaje();
+
+        acceso = imagen.gameObject.AddComponent<Button>();
+        acceso.targetGraphic = imagen;
+        acceso.navigation = new Navigation { mode = Navigation.Mode.None };
+        ColorBlock colores = acceso.colors;
+        colores.normalColor = new Color32(165, 224, 230, 255);
+        colores.highlightedColor = Color.white;
+        colores.pressedColor = Acento;
+        acceso.colors = colores;
+        acceso.onClick.AddListener(Pausar);
+        acceso.gameObject.SetActive(false);
+    }
+
+    private Sprite CrearEngranaje()
+    {
+        string[] filas =
+        {
+            ".....######.....",
+            "...##......##...",
+            "..#....++....#..",
+            ".#..+..++..+..#.",
+            ".#.++++++++++.#.",
+            "#...++++++++...#",
+            "#...++....++...#",
+            "#.++++....++++.#",
+            "#.++++....++++.#",
+            "#...++....++...#",
+            "#...++++++++...#",
+            ".#.++++++++++.#.",
+            ".#..+..++..+..#.",
+            "..#....++....#..",
+            "...##......##...",
+            ".....######....."
+        };
+
+        const int lado = 16;
+        var pixeles = new Color32[lado * lado];
+        Color32 contorno = new Color32(69, 150, 168, 255);
+        Color32 fondo = new Color32(21, 48, 68, 255);
+        Color32 engranaje = Color.white;
+        for (int y = 0; y < lado; y++)
+        {
+            int borde = filas[y].IndexOf('#');
+            for (int x = borde; x < lado - borde; x++)
+            {
+                pixeles[(lado - 1 - y) * lado + x] = filas[y][x] switch
+                {
+                    '#' => contorno,
+                    '+' => engranaje,
+                    _ => fondo
+                };
+            }
+        }
+
+        texturaEngranaje = new Texture2D(lado, lado, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texturaEngranaje.SetPixels32(pixeles);
+        texturaEngranaje.Apply(false, true);
+        spriteEngranaje = Sprite.Create(texturaEngranaje, new Rect(0, 0, lado, lado),
+            new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        return spriteEngranaje;
     }
 
     private void CrearInterfaz()
@@ -107,16 +202,7 @@ public class MenuPausa : MonoBehaviour
         escala.referenceResolution = new Vector2(960, 540);
         escala.matchWidthOrHeight = 0.5f;
 
-        Button botonPausa = CrearBoton(interfaz.transform, "PAUSA [ESC]", 17, Pausar);
-        RectTransform posicionPausa = (RectTransform)botonPausa.transform;
-        posicionPausa.anchorMin = posicionPausa.anchorMax = posicionPausa.pivot = Vector2.one;
-        posicionPausa.anchoredPosition = new Vector2(-12, -44);
-        posicionPausa.sizeDelta = new Vector2(128, 28);
-        botonPausa.navigation = new Navigation { mode = Navigation.Mode.None };
-        acceso = botonPausa.gameObject;
-        acceso.SetActive(false);
-
-        Image sombra = CrearImagen(interfaz.transform, "Fondo de pausa", new Color32(3, 9, 19, 190));
+        Image sombra = CrearImagen(interfaz.transform, "Fondo de pausa", new Color32(3, 9, 19, 138));
         AjustarAlPadre(sombra.rectTransform);
         panel = sombra.gameObject;
 
